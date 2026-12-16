@@ -7733,6 +7733,25 @@ setTimeout(()=>{
   const atajo=$('perDesdeLinea');
   if(atajo)atajo.onclick=()=>{setModo('ocu',false);openOcuPanel(true);$('perBox').open=true;if(!PERD)perActualiza(true);else renderPeriodo();};
 },0);
-window.__BOG_OPS_BRIDGE__={version:1,snapshot(){const positions=IDS.map(id=>{const ll=w2ll(L[id].x,L[id].y);return{id,min:P[id].min,max:P[id].max,gate:P[id].gate,lat:ll.lat,lon:ll.lon};});const occupied=(OCU.aeronaves||[]).filter(a=>a.psn).map(a=>({id:a.psn,cat:a.cat||null,cs:a.cs||a.vuelo||''}));return{positions,occupied,at:Date.now(),source:OCU.adsb_fuente||'foto local'};},suggest(flights,occupied){const taken=new Map(),blk=new Map();for(const a of occupied||[]){if(!P[a.id])continue;const cat=a.cat&&CATS.includes(a.cat)?a.cat:P[a.id].max;taken.set(a.id,{cat});linOcupa(a.id,cat,blk);}const out=[];for(const f of flights||[]){if(!f.cat||!CATS.includes(f.cat)){out.push({...f,suggestion:null,reason:'CategorÃ­a desconocida; no se sugiere PSN.'});continue;}const r=operPsn({v:f.callsign||'',cd:f.airlineCode||'',m:f.model||f.type||null,z:f.zone==='cargo'?'carga':f.zone==='t2'?'t2':f.zone==='international'?'int':'nac',p:f.gate||''},f.cat,taken,blk,false);if(r.psn){taken.set(r.psn,{cat:f.cat});linOcupa(r.psn,f.cat,blk);out.push({...f,suggestion:r.psn,reason:r.motivo||r.origen||'compatible'});}else out.push({...f,suggestion:null,reason:'No hay PSN compatible disponible.'});}return out;}};</script>
+window.__BOG_OPS_BRIDGE__={version:1,snapshot(){const positions=IDS.map(id=>{const ll=w2ll(L[id].x,L[id].y);return{id,min:P[id].min,max:P[id].max,gate:P[id].gate,lat:ll.lat,lon:ll.lon};});const occupied=(OCU.aeronaves||[]).filter(a=>a.psn).map(a=>({id:a.psn,cat:a.cat||null,cs:a.cs||a.vuelo||''}));return{positions,occupied,at:Date.now(),source:OCU.adsb_fuente||'foto local'};},suggest(flights,occupied){const taken=new Map(),blk=new Map();for(const a of occupied||[]){if(!P[a.id])continue;const cat=a.cat&&CATS.includes(a.cat)?a.cat:P[a.id].max;taken.set(a.id,{cat});linOcupa(a.id,cat,blk);}const out=[];for(const f of flights||[]){if(!f.cat||!CATS.includes(f.cat)){out.push({...f,suggestion:null,reason:'CategorÃ­a desconocida; no se sugiere PSN.'});continue;}const r=operPsn({v:f.callsign||'',cd:f.airlineCode||'',m:f.model||f.type||null,z:f.zone==='cargo'?'carga':f.zone==='t2'?'t2':f.zone==='international'?'int':'nac',p:f.gate||''},f.cat,taken,blk,false);if(r.psn){taken.set(r.psn,{cat:f.cat});linOcupa(r.psn,f.cat,blk);out.push({...f,suggestion:r.psn,reason:r.motivo||r.origen||'compatible'});}else out.push({...f,suggestion:null,reason:'No hay PSN compatible disponible.'});}return out;}};/* v77: restauracion unica de coordenadas PSN para mapa real, basada en la geometria v76. */
+setTimeout(()=>{
+  const stamp='psn_v77_real_geo_restore_v76_once';
+  try{
+    if(localStorage.getItem(stamp)==='1')return;
+    POS.geo={};
+    PR.dx=0;PR.dy=0;
+    try{const prefs=JSON.parse(localStorage.getItem(PKEY)||'{}');prefs.dx=0;prefs.dy=0;localStorage.setItem(PKEY,JSON.stringify(prefs));}catch(e){}
+    for(const id of IDS){
+      const geo=GEO0[id];
+      if(!geo)continue;
+      if(GEO.pos[id])Object.assign(GEO.pos[id],geo);
+      if(window.__geoOn&&L[id])Object.assign(L[id],geo);
+      if(nodes[id])placeNode(id);
+    }
+    savePos();localStorage.setItem(stamp,'1');
+    if(window.__geoOn){applyBgUI();resetTiles();doTiles();toast('PSN y mapa real restaurados segun la geometria v76.');}
+    render();
+  }catch(e){console.warn('No se pudo restaurar la geometria PSN del mapa real',e);}
+},0);</script>
 </body>
 </html>
