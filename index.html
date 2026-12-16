@@ -1415,6 +1415,7 @@ body.dark-mode .per-sv{background:#111827}
     <button class="icon-btn" id="openHelp" aria-label="Cómo usar este mapa" title="Cómo usar este mapa">?</button>
   </div>
   <div class="quick-row" id="quickRow">
+    <button class="icon-btn pill" id="openOps" title="Abrir ventana independiente de operaciÃ³n en vivo"><span>ðŸ›«</span><span class="plbl">OperaciÃ³n en vivo</span></button>
     <button class="icon-btn pill" id="openOcu" title="Ocupación estimada con datos públicos"><span>🛩</span><span class="plbl">Ocupación</span></button>
     <button class="icon-btn pill" id="openLin" title="Línea del tiempo de la ocupación"><span>⏱</span><span class="plbl">Línea del tiempo</span></button>
     <button class="icon-btn pill" id="openPsn" title="Lista de posiciones y lo que restringe cada una"><span>📋</span><span class="plbl">Lista de PSN</span></button>
@@ -1649,7 +1650,7 @@ body.dark-mode .per-sv{background:#111827}
       <div class="psn-chips" id="perFuente">
         <button data-f="banco" class="on" title="Horarios públicos con rotaciones simuladas">🗓 Banco de pruebas</button>
         <button data-f="archivo" title="CSV o JSON del AODB, del FIDS o tuyo">📄 Archivo propio</button>
-        <button data-f="red" title="Salidas y llegadas de OpenSky (histórico corto)">🌐 Traer de internet</button>
+        <button data-f="red" title="Histórico ADS-B de OpenSky, disponible hasta el día anterior">🌐 OpenSky histórico</button>
       </div>
       <div class="ocu-stamp" id="perVue"></div>
       <div class="lp-actions ocu-act"><button id="perRun">↻ Actualizar el periodo</button><button id="perVer">⏱ Verlo en la línea del tiempo</button></div>
@@ -1713,8 +1714,9 @@ body.dark-mode .per-sv{background:#111827}
     <details class="ocu-sec"><summary>Puertas en uso (tablero público)</summary>
     <div id="ocuGates"></div>
     </details>
-    <div class="lp-actions"><button id="ocuRef">↻ Buscar datos más recientes</button></div>
-    <small class="lp-note" id="ocuSrc"></small>
+    <div class="lp-actions"><button id="ocuLive">📡 Consultar ADS-B en vivo</button><button id="ocuRef">↻ Actualizar foto y tablero</button></div>
+    <div class="ocu-stamp" id="ocuLiveStatus" role="status">La señal en vivo se consulta al abrir este panel.</div>
+    <small class="lp-note" id="ocuSrc">Fuentes: OpenSky Network (posiciones ADS-B en vivo e histórico corto), foto pública de ocupación y <a href="https://eldorado.aero/vuelos/salidas" target="_blank" rel="noopener">tablero oficial de salidas</a> / <a href="https://eldorado.aero/vuelos/llegadas" target="_blank" rel="noopener">llegadas</a>. El tablero oficial es visible para consulta, pero no publica una API abierta documentada para integrarlo directamente desde otra web.</small>
   </div>
 </div>
 
@@ -1818,6 +1820,8 @@ body.dark-mode .per-sv{background:#111827}
       <div id="hudList"></div>
       <div class="lp-t">Ajuste fino del fondo (metros)</div>
       <div class="lp-nudge"><label>→ Este <input type="number" id="bgDx" step="5" value="0"></label><label>↑ Norte <input type="number" id="bgDy" step="5" value="0"></label></div>
+      <details class="ocu-sec" id="shapeEditor"><summary>🧰 Editor de calles y edificios</summary>
+      <small class="lp-note">El editor se prepara solo cuando lo abres para no construir sus listas mientras consultas el mapa.</small>
       <div class="lp-t">Calles de rodaje <small>(trazado de referencia, editable)</small></div>
       <div id="twyList"></div>
       <div class="lp-actions"><button id="twyAdd">+ Nueva calle</button><button id="twyReset">Restablecer</button></div>
@@ -1825,6 +1829,7 @@ body.dark-mode .per-sv{background:#111827}
       <div class="lp-t">Edificios <small>(bloques de referencia, editables)</small></div>
       <div id="bldList"></div>
       <div class="lp-actions"><button id="bldAdd">+ Rectángulo</button><button id="bldDraw">+ Calcar</button><button id="bldReset">Restablecer</button></div>
+      </details>
     </div>
   </div>
 </div>
@@ -4834,7 +4839,7 @@ $('hudFab').onclick=()=>{
 };
 function openLayers(open){
   const p=$('layersPanel');
-  if(open){p.style.top=hudTop();renderTwyList();renderHudList();}
+  if(open){p.style.top=hudTop();renderHudList();}
   p.classList.toggle('open',open);
   if(!open){twyEdit=null;renderTwyEdit();}
   syncDock();
@@ -5726,7 +5731,8 @@ $('bldDraw').onclick=()=>newShape('bld',false);
 $('twyReset').onclick=()=>{if(!confirm('¿Volver al trazado original de las calles (OpenStreetMap)? Se perderán tus cambios en las calles.'))return;TAXI=JSON.parse(JSON.stringify(GEO.taxi));if(FE.kind==='twy')closeFE();saveTwy();drawTwy();renderEdLists();toast('Calles restablecidas.');};
 $('bldReset').onclick=()=>{if(!confirm('¿Volver a los edificios originales (OpenStreetMap)? Se perderán tus cambios en los edificios.'))return;BLDG=JSON.parse(JSON.stringify(GEO.blds||[]));if(FE.kind==='bld')closeFE();saveBld();drawBld();renderEdLists();toast('Edificios restablecidos.');};
 $('openShapes').onclick=()=>{openLayers(true);setTimeout(()=>{const d=$('bldList').querySelector('details');if(d){d.open=true;d.scrollIntoView({block:'nearest'});}},80);};
-renderEdLists();
+$('shapeEditor').addEventListener('toggle',()=>{if($('shapeEditor').open)requestAnimationFrame(renderEdLists);});
+$('openShapes').onclick=()=>{openLayers(true);$('shapeEditor').open=true;renderEdLists();setTimeout(()=>{const d=$('bldList').querySelector('details');if(d){d.open=true;d.scrollIntoView({block:'nearest'});}},80);};
 
 /* ===== aviso de versión entre dispositivos ===== */
 function deviceBanner(){
@@ -6574,6 +6580,7 @@ function openOcuPanel(open){
   const p=$('ocuPanel');
   if(open){p.style.top=hudTop();LAY.ocu=true;applyLayers();renderOcu();render();}
   p.classList.toggle('open',open);syncDock();
+  if(open&&typeof traerOcuLive==='function')traerOcuLive(false);
   linDock();
   if(LIN_PC()){
     setTimeout(()=>{
@@ -6586,6 +6593,7 @@ $('openOcu').onclick=()=>openOcuPanel(!$('ocuPanel').classList.contains('open'))
 $('openLin').onclick=()=>openLinPanel(!$('linPanel').classList.contains('open'));
 $('linPanelClose').onclick=()=>openLinPanel(false);
 $('ocuClose').onclick=()=>openOcuPanel(false);
+$('ocuLive').onclick=()=>traerOcuLive(true);
 $('ocuRef').onclick=async()=>{
   const b=$('ocuRef');b.disabled=true;b.textContent='Buscando…';
   try{
@@ -6602,6 +6610,42 @@ $('ocuRef').onclick=async()=>{
   }catch(e){toast('No se pudo actualizar ('+e.message+'). Se mantiene la última foto.',true);}
   b.disabled=false;b.textContent='↻ Buscar datos más recientes';
 };
+
+/* OpenSky publica vectores ADS-B actuales, sin horarios comerciales ni puertas.
+   La llamada ocurre solo al entrar a Ocupación y luego cada 90 s mientras esté abierta. */
+let ocuLiveUltima=0,ocuLiveBusy=false,ocuLiveTimer=0;
+const oskyTimeLocal=ts=>new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(ts*1000));
+async function traerOcuLive(manual){
+  if(ocuLiveBusy||(!manual&&Date.now()-ocuLiveUltima<85000))return;
+  ocuLiveBusy=true;ocuLiveUltima=Date.now();
+  const b=$('ocuLive'),st=$('ocuLiveStatus');if(manual&&b){b.disabled=true;b.textContent='Consultando…';}
+  if(st)st.textContent='Consultando aeronaves ADS-B cerca de SKBO…';
+  try{
+    const u='https://opensky-network.org/api/states/all?lamin=4.65&lomin=-74.22&lamax=4.76&lomax=-74.08';
+    const opt={cache:'no-store'};if(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)opt.signal=AbortSignal.timeout(9000);
+    const r=await fetch(u,opt);if(!r.ok)throw new Error('OpenSky respondió HTTP '+r.status);
+    const j=await r.json(),rows=Array.isArray(j.states)?j.states:[];
+    const live=[],psns=Object.entries(L||{});
+    for(const s of rows){
+      const [icao,call,country,timePos,last,lon,lat,alt,onGround,vel]=s;
+      if(!onGround||!Number.isFinite(lat)||!Number.isFinite(lon))continue;
+      const w=ll2w(lat,lon);let near=null,dist=Infinity;
+      for(const [id,p] of psns){const d=Math.hypot(w.x-p.x,w.y-p.y)/(GEO.S||1);if(d<dist){dist=d;near=id;}}
+      const v=Number(vel)||0,parked=dist<=42&&v<1.8;
+      live.push({icao,cs:(call||'').trim()||icao,lat,lon,vel:v,psn:parked?near:null,dist:Math.round(dist),estado:parked?'en_psn':(v>=1.8?'rodando':'fuera'),pais:country,ts:timePos||last||j.time});
+    }
+    if(!live.length)throw new Error('la respuesta no contiene aeronaves en tierra dentro del área consultada');
+    OCU={...OCU,aeronaves:live,adsb_epoch:j.time||Math.floor(Date.now()/1000),adsb_hora_local:oskyTimeLocal(j.time||Date.now()/1000),adsb_fuente:'OpenSky Network · ADS-B en vivo'};
+    renderOcu();render();
+    if(st)st.textContent=live.length+' aeronaves en tierra visibles · '+live.filter(x=>x.psn).length+' a menos de 42 m de una PSN · consulta '+OCU.adsb_hora_local+' (hora Bogotá). La PSN es una estimación geométrica.';
+  }catch(e){
+    if(st)st.textContent='No se pudo consultar ADS-B en vivo ('+e.message+'). Se conserva la última foto descargada. Revisa conexión, permisos CORS o el límite anónimo de OpenSky.';
+    if(manual)toast('No se pudo consultar OpenSky: '+e.message,true);
+  }finally{
+    ocuLiveBusy=false;if(manual&&b){b.disabled=false;b.textContent='📡 Consultar ADS-B en vivo';}
+  }
+}
+ocuLiveTimer=setInterval(()=>{if($('ocuPanel')&&$('ocuPanel').classList.contains('open'))traerOcuLive(false);},90000);
 
 /* ===== v51: línea del tiempo de ocupación ===== */
 const LIN={on:false,i:0,stays:null,t0:0,paso:900,n:0,niv:[],play:0,blkCache:new Map(),src:'adsb'};
@@ -7315,7 +7359,12 @@ function periodoDatos(t0,nDiasPed,opts){
     const it=items[k];
     if(tipo===1){if(!it.psn)continue;taken.delete(it.psn);linLibera(it.psn,it.cat,blk);continue;}
     const r=operPsn(it.s,it.cat,taken,blk,(it.i1-it.i0)*paso>=4*3600);
-    if(!r.psn){if(it.i1>porDia){sinPsn++;sinCat[it.cat]=(sinCat[it.cat]||0)+1;}continue;}
+    if(!r.psn){
+      /* Cuenta solo vuelos sin puesto que cruzan la ventana elegida; excluye el día de calentamiento. */
+      const iniVentana=porDia,finVentana=porDia+nDiasPed*porDia;
+      if(it.i1>iniVentana&&it.i0<finVentana){sinPsn++;sinCat[it.cat]=(sinCat[it.cat]||0)+1;}
+      continue;
+    }
     it.psn=r.psn;taken.set(r.psn,it);linOcupa(r.psn,it.cat,blk);
     stays.push({cs:it.s.v,vuelo:it.s.v,cd:(it.s.v||'').split(' ')[0],
       nom:(AL[(it.s.v||'').split(' ')[0]]||{}).name||'',modelo:it.mod,cat:it.cat,psn:r.psn,
@@ -7409,7 +7458,7 @@ function analizaPeriodo(D){
     .map(id=>({id,horas:uso[id]*D.paso/3600,vuelos:vue[id],pct:Math.round(uso[id]/n*100)}));
   /* cuánto cierra la restricción, muestreado a lo largo del periodo */
   let bloq=[],bMax={n:0,i:0};
-  const muestras=Math.min(16,n);
+  const muestras=Math.min(48,n);
   for(let k=0;k<muestras;k++){
     const i=Math.round(k*(n-1)/Math.max(1,muestras-1));
     let c=0;
@@ -7488,7 +7537,7 @@ function renderPeriodo(){
   }
   if(D.sinPsn)cs.push(['w','3',`La <b>demanda llegó a ${A.picoDem.max} aviones en tierra a la vez</b> y la plataforma solo pudo atender <b>${A.pico.max}</b>: <b>${D.sinPsn} vuelos del periodo se quedaron sin posición</b>${Object.keys(D.sinCat||{}).length?' ('+Object.entries(D.sinCat).sort((a,b)=>b[1]-a[1]).map(([c,v])=>v+' de tamaño '+c).join(', ')+')':''}, y faltaron puestos durante el <b>${A.pctFalta}%</b> del tiempo, hasta <b>${A.faltaMax}</b> a la vez. Son ${A.utilPax} posiciones de pasajeros y ${A.utilCarga} de carga: con esta demanda no alcanzan.`]);
   else cs.push(['g','3',`Todos los vuelos encontraron posición: la demanda tocó <b>${A.picoDem.max}</b> y las ${A.utilPax} posiciones de pasajeros más las ${A.utilCarga} de carga alcanzaron en todo momento.`]);
-  cs.push(['w','4',`Las restricciones entre posiciones dejan fuera de uso <b>${A.bloq.prom.toFixed(1)} posiciones en promedio</b> y hasta <b>${A.bloq.max.n}</b> en el momento más apretado (${perHora(D,A.bloq.max.i)}). Es una estimación basada en 16 muestras distribuidas en el periodo; orienta sobre el efecto de las reglas y no equivale a una pérdida continua medida minuto a minuto.`]);
+  cs.push(['w','4',`Las restricciones entre posiciones dejan fuera de uso <b>${A.bloq.prom.toFixed(1)} posiciones en promedio</b> y hasta <b>${A.bloq.max.n}</b> en el momento más apretado (${perHora(D,A.bloq.max.i)}). Es una estimación basada en ${Math.min(48,D.n)} muestras distribuidas en el periodo; orienta sobre el efecto de las reglas y no equivale a una pérdida continua medida minuto a minuto.`]);
   const usadas=Object.keys(A.uso).length;
   cs.push([A.nunca.length>A.aptas*0.3?'w':'g','5',`Se usaron <b>${usadas} posiciones distintas</b> de ${A.aptas} aptas; <b>${A.nunca.length} no se usaron nunca</b> en todo el periodo. El aeropuerto estuvo por encima del 80% de su capacidad práctica el <b>${A.pctSobre}%</b> del tiempo.`]);
   $('perConc').innerHTML=cs.map(([k,n2,t])=>`<div class="an-c ${k==='ok'?'':k}"><i>${n2}</i><span>${t}</span></div>`).join('');
@@ -7593,7 +7642,7 @@ function perCargaArchivo(f){
 const OSKY='https://opensky-network.org/api';
 async function perTraeRed(){
   const r=perDias();if(!r){toast('Elige primero las fechas.',true);return;}
-  if(r.dias>7){toast('Para traer de internet, el rango no puede pasar de 7 días.',true);return;}
+  if(r.dias>2){toast('Para traer de internet, el histórico de OpenSky permite como máximo 2 días por consulta.',true);return;}
   const est=$('perEstado');
   const salidas=[],llegadas=[];
   for(let d=0;d<r.dias;d++){
@@ -7671,6 +7720,6 @@ setTimeout(()=>{
   const atajo=$('perDesdeLinea');
   if(atajo)atajo.onclick=()=>{setModo('ocu',false);openOcuPanel(true);$('perBox').open=true;if(!PERD)perActualiza(true);else renderPeriodo();};
 },0);
-</script>
+window.__BOG_OPS_BRIDGE__={version:1,snapshot(){const positions=IDS.map(id=>{const ll=w2ll(L[id].x,L[id].y);return{id,min:P[id].min,max:P[id].max,gate:P[id].gate,lat:ll.lat,lon:ll.lon};});const occupied=(OCU.aeronaves||[]).filter(a=>a.psn).map(a=>({id:a.psn,cat:a.cat||null,cs:a.cs||a.vuelo||''}));return{positions,occupied,at:Date.now(),source:OCU.adsb_fuente||'foto local'};},suggest(flights,occupied){const taken=new Map(),blk=new Map();for(const a of occupied||[]){if(!P[a.id])continue;const cat=a.cat&&CATS.includes(a.cat)?a.cat:P[a.id].max;taken.set(a.id,{cat});linOcupa(a.id,cat,blk);}const out=[];for(const f of flights||[]){if(!f.cat||!CATS.includes(f.cat)){out.push({...f,suggestion:null,reason:'CategorÃ­a desconocida; no se sugiere PSN.'});continue;}const r=operPsn({v:f.callsign||'',cd:f.airlineCode||'',m:f.model||f.type||null,z:f.zone==='cargo'?'carga':f.zone==='t2'?'t2':f.zone==='international'?'int':'nac',p:f.gate||''},f.cat,taken,blk,false);if(r.psn){taken.set(r.psn,{cat:f.cat});linOcupa(r.psn,f.cat,blk);out.push({...f,suggestion:r.psn,reason:r.motivo||r.origen||'compatible'});}else out.push({...f,suggestion:null,reason:'No hay PSN compatible disponible.'});}return out;}};</script>
 </body>
 </html>
