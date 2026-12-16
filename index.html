@@ -6589,6 +6589,7 @@ function openOcuPanel(open){
     },60);
   }
 }
+$('openOps').onclick=()=>window.open('operacion.html','eldorado_ops','popup,width=1440,height=940,resizable=yes,scrollbars=yes');
 $('openOcu').onclick=()=>openOcuPanel(!$('ocuPanel').classList.contains('open'));
 $('openLin').onclick=()=>openLinPanel(!$('linPanel').classList.contains('open'));
 $('linPanelClose').onclick=()=>openLinPanel(false);
