@@ -1731,7 +1731,7 @@ body.dark-mode .e15-opt:focus-visible,body.dark-mode .psn-row:focus-visible{outl
     <div id="ocuGates"></div>
     </details>
     <div class="lp-actions"><button id="ocuLive">📡 Consultar ADS-B en vivo</button><button id="ocuLiveSim">⏱ Consultar y simular PSN</button><button id="ocuRef">↻ Actualizar foto y tablero</button></div>
-    <div class="ocu-stamp" id="ocuLiveStatus" role="status">La señal en vivo se consulta al abrir este panel.</div>
+    <div class="ocu-stamp" id="ocuLiveStatus" role="status">La captura pública de OpenSky se actualiza aproximadamente cada 5 min; la hora de los datos se indica al consultar.</div>
     <small class="lp-note" id="ocuSrc">Fuentes: OpenSky Network (posiciones ADS-B en vivo e histórico corto), foto pública de ocupación y <a href="https://eldorado.aero/vuelos/salidas" target="_blank">tablero oficial de salidas</a> / <a href="https://eldorado.aero/vuelos/llegadas" target="_blank">llegadas</a>. El tablero oficial es visible para consulta, pero no publica una API abierta documentada para integrarlo directamente desde otra web.</small>
   </div>
 </div>
@@ -1745,7 +1745,7 @@ body.dark-mode .e15-opt:focus-visible,body.dark-mode .psn-row:focus-visible{outl
       <div class="lp-actions ocu-act"><button id="linOpen">⏱ Abrir línea del tiempo</button></div>
       <div class="ocu-stamp" id="linResumen"></div>
       <div id="linUso"></div>
-      <small class="lp-note">Fuentes: <b>En vivo</b> (ADS-B actual y llegadas probables, horizonte de 3 h), <b>Medido</b> (historico de ADS-B), <b>Dia</b>, <b>Semana</b> y <b>Periodo</b>. La simulacion en vivo mantiene la ocupacion observada y proyecta cada llegada durante 60 min cuando no hay hora de salida; asigna solo PSN libres compatibles y aplica preferencias y restricciones. Lo estimado se identifica en la lista y el detalle del vuelo.</small>
+      <small class="lp-note">Fuentes: <b>En vivo</b> (última captura ADS-B, renovada aprox. cada 5 min; horizonte de 3 h), <b>Medido</b> (historico de ADS-B), <b>Dia</b>, <b>Semana</b> y <b>Periodo</b>. La simulacion en vivo mantiene la ocupacion observada y proyecta cada llegada durante 60 min cuando no hay hora de salida; asigna solo PSN libres compatibles y aplica preferencias y restricciones. Lo estimado se identifica en la lista y el detalle del vuelo.</small>
     </details>
     <details class="ocu-sec" id="tamBox"><summary>📐 Tamaños</summary>
       <label class="tam-row"><span>Alto de la curva</span><input type="range" id="tamCurva" min="20" max="90" step="2"><b id="tamCurvaV"></b></label>
@@ -1759,7 +1759,7 @@ body.dark-mode .e15-opt:focus-visible,body.dark-mode .psn-row:focus-visible{outl
 
 <!-- v51: barra de la línea del tiempo -->
 <div class="lin-bar" id="linBar" hidden role="group" aria-label="Línea del tiempo de ocupación">
-  <div class="lin-src" id="linSrc"><button data-s="live" title="Ocupacion actual ADS-B y llegadas probables proyectadas">📡<span class="slbl"> En vivo</span></button><button data-s="adsb" class="on" title="Ocupación medida por ADS-B en las últimas 18 h">📡<span class="slbl"> Medido (18 h)</span></button><button data-s="oper" title="Operación completa del día, banco de pruebas">🗓<span class="slbl"> Día</span></button><button data-s="semana" title="Siete días de operación, con carga">📅<span class="slbl"> Semana</span></button><button data-s="rango" title="El periodo de fechas que elijas en Ocupación">📈<span class="slbl"> Periodo</span></button></div>
+  <div class="lin-src" id="linSrc"><button data-s="live" title="Última captura ADS-B y llegadas probables proyectadas; se actualiza cada 5 min">📡<span class="slbl"> En vivo</span></button><button data-s="adsb" class="on" title="Ocupación medida por ADS-B en las últimas 18 h">📡<span class="slbl"> Medido (18 h)</span></button><button data-s="oper" title="Operación completa del día, banco de pruebas">🗓<span class="slbl"> Día</span></button><button data-s="semana" title="Siete días de operación, con carga">📅<span class="slbl"> Semana</span></button><button data-s="rango" title="El periodo de fechas que elijas en Ocupación">📈<span class="slbl"> Periodo</span></button></div>
   <div class="lin-kpi" id="linKpi"></div>
   <div class="lin-strip" id="linStrip"></div>
   <div class="lin-ticks" id="linTicks"></div>
@@ -7763,7 +7763,7 @@ setTimeout(()=>{
    No se inyecta el banco sintético de vuelos del archivo de referencia en la fuente en vivo. */
 (()=>{
   'use strict';
-  const LIVE_URL='https://opensky-network.org/api/states/all?lamin=4.35&lomin=-74.55&lamax=5.05&lomax=-73.75&extended=1';
+  const LIVE_URL='https://raw.githubusercontent.com/bikut4/mapa-chat/live-data/data/flights.json';
   const META_URL='https://api.adsbdb.com/v0/callsign/';
   const META_KEY='psn_live_meta_v1';
   const BOG={lat:4.7016,lon:-74.1469,elev:2548};
@@ -7886,10 +7886,12 @@ setTimeout(()=>{
     const b=$('ocuLive'),st=$('ocuLiveStatus');if(manual&&b){b.disabled=true;b.textContent='Consultando…';}
     if(st)st.textContent='Consultando OpenSky en el área de Bogotá y enriqueciendo vuelos cercanos…';
     try{
-      const r=await fetch(LIVE_URL,{cache:'no-store',signal:typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
+      const r=await fetch(LIVE_URL+'?t='+Date.now(),{cache:'no-store',signal:typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
       if(!r.ok)throw new Error('OpenSky respondió HTTP '+r.status);
-      const j=await r.json(),rows=Array.isArray(j.states)?j.states:[];
-      if(!Array.isArray(j.states))throw new Error('OpenSky devolvió un formato inesperado');
+      const j=await r.json(),rows=Array.isArray(j.states)?j.states:[],feedEpoch=Number(j.generated_at)||Number(j.time)||0;
+      if(!Array.isArray(j.states))throw new Error('El feed de OpenSky devolvió un formato inesperado');
+      const ageSeconds=Math.floor(Date.now()/1000)-feedEpoch;
+      if(!feedEpoch||ageSeconds>720||ageSeconds< -120)throw new Error('La captura de OpenSky está vencida o tiene una hora inválida');
       const approaches=rows.map(approachCandidate).filter(Boolean).sort((a,b)=>a.distKm-b.distKm);
       const groundRows=rows.filter(s=>s[8]&&Number.isFinite(s[5])&&Number.isFinite(s[6])&&kmBetween(s[6],s[5],BOG.lat,BOG.lon)<=7);
       const metaCandidates=[...approaches.map(a=>({cs:a.cs,icao:a.icao})),...groundRows.map(s=>({cs:(s[1]||s[0]||'').trim(),icao:s[0]}))]
@@ -7906,10 +7908,10 @@ setTimeout(()=>{
         proximos.push(entry);
       }
       const live=groundRows.map(s=>liveGround(s,metaMap.get(clean((s[1]||s[0]||'').trim()))||null)).filter(Boolean);
-      const epoch=Number(j.time)||Math.floor(Date.now()/1000);
-      OCU={...OCU,aeronaves:live,proximos,live_loaded:true,adsb_epoch:epoch,adsb_hora_local:oskyTimeLocal(epoch),adsb_fuente:'OpenSky Network · ADS-B en vivo',live_fetched_at:Date.now()};
+      const epoch=Number(j.time)||feedEpoch;
+      OCU={...OCU,aeronaves:live,proximos,live_loaded:true,adsb_epoch:epoch,adsb_hora_local:oskyTimeLocal(epoch),adsb_fuente:'OpenSky Network · ADS-B en vivo (captura automática cada 5 min)',live_fetched_at:feedEpoch*1000};
       planArrivals();renderOcu();render();
-      if(st)st.textContent=`${live.length} aeronaves ADS-B en tierra en el entorno de SKBO; ${live.filter(x=>x.psn).length} PSN confirmadas por geometría; ${proximos.length} llegadas probables en rumbo/descenso. Consulta ${OCU.adsb_hora_local} (Bogotá). Las llegadas y PSN sugeridas son estimaciones.`;
+      if(st)st.textContent=`${live.length} aeronaves ADS-B en tierra en el entorno de SKBO; ${live.filter(x=>x.psn).length} PSN confirmadas por geometría; ${proximos.length} llegadas probables en rumbo/descenso. Captura OpenSky ${OCU.adsb_hora_local} (Bogotá), publicada hace ${Math.max(0,Math.floor((Date.now()-feedEpoch*1000)/60000))} min; el feed se renueva cada 5 min aprox. Las llegadas y PSN sugeridas son estimaciones.`;
       if(LIN.src==='live'&&LIN.on){linFuente('live',true);}
     }catch(e){
       if(st)st.textContent='No se pudo actualizar OpenSky ('+e.message+'). Se conserva la última lectura; las PSN confirmadas y las llegadas estimadas se identifican por separado.';
