@@ -7840,11 +7840,13 @@ setTimeout(()=>{
     if(!onGround||!Number.isFinite(lat)||!Number.isFinite(lon))return null;
     const km=kmBetween(lat,lon,BOG.lat,BOG.lon);if(km>7)return null;
     const cs=(call||icao||'').trim().toUpperCase(),w=ll2w(lat,lon);let near=null,dist=Infinity;
-    for(const id of IDS){const p=L[id];if(!p)continue;const d=Math.hypot(w.x-p.x,w.y-p.y)/(GEO.S||1);if(d<dist){dist=d;near=id;}}
+    // Compare geographic ADS-B coordinates with the canonical geographic PSN coordinates.
+    // L contains schematic coordinates whenever the user is not in real-map mode.
+    for(const id of IDS){const p=(GEO.pos&&GEO.pos[id])||(window.__geoOn&&L[id]);if(!p)continue;const d=Math.hypot(w.x-p.x,w.y-p.y)/(GEO.S||1);if(d<dist){dist=d;near=id;}}
     const v=Number(vel)||0,parked=dist<=42&&v<1.8,info=infoFlight(cs,meta,icao);
     return{icao,cs,vuelo:info.vuelo,lat,lon,alt,vel:v,psn:parked?near:null,dist:Math.round(dist),estado:parked?'en_psn':(v>=1.8?'rodando':'fuera'),
       tipo:info.rawModel||null,modelo:info.modelo,cat:info.cat,cat_fuente:info.catFuente,matricula:info.ac.registration||null,operador:info.nom,
-      ts:timePos||last||null,fuente:'OpenSky ADS-B',asignacion:parked?'confirmada por proximidad a PSN':null};
+      ts:timePos||last||null,fuente:'OpenSky ADS-B',asignacion:parked?'ubicación estimada por proximidad ADS-B':null};
   }
   function matchLanding(a){
     const key=clean(a.cs),flight=clean(a.vuelo);
@@ -7874,7 +7876,7 @@ setTimeout(()=>{
       const r=document.createElement('div');r.className='ocu-row sinpos';
       const psn=a.psn_probable&&a.psn_probable[0]?`<span class="oc-ban">≈ ${esc(a.psn_probable[0])}</span>`:'<span class="oc-no">sin PSN</span>';
       const origen=a.destBog?'ruta a BOG verificada':'aproximación probable por rumbo/descenso';
-      r.innerHTML=`<span class="oc-h">~${Math.max(1,a.etaMin)} min</span><span class="oc-t"><b>${esc(a.vuelo||a.cs)}</b><small>${esc(a.nom||'Operador sin identificar')} · ${esc(a.tipo||'tipo no publicado')} · Cat. ${esc(a.cat)} (${esc(a.cat_fuente)}) · ${esc(origen)}</small><small>${esc(a.assignment_reason||'Calculando PSN compatible…')}</small></span>${psn}`;
+      r.innerHTML=`<span class="oc-h">~${Math.max(1,a.etaMin)} min</span><span class="oc-t"><b>${esc(a.vuelo||a.cs)}</b><small>${esc(a.nom||'Operador sin identificar')} · ${esc(a.tipo||'tipo no publicado')} · Cat. ${esc(a.cat)} (${esc(a.catFuente||a.cat_fuente||'estimada')}) · ${esc(origen)}</small><small>${esc(a.assignment_reason||'Calculando PSN compatible…')}</small></span>${psn}`;
       r.title='Llegada estimada, no confirmación operacional.';box.append(r);
     }
   }
@@ -7911,7 +7913,7 @@ setTimeout(()=>{
       const epoch=Number(j.time)||feedEpoch;
       OCU={...OCU,aeronaves:live,proximos,live_loaded:true,adsb_epoch:epoch,adsb_hora_local:oskyTimeLocal(epoch),adsb_fuente:'OpenSky Network · ADS-B en vivo (captura automática cada 5 min)',live_fetched_at:feedEpoch*1000};
       planArrivals();renderOcu();render();
-      if(st)st.textContent=`${live.length} aeronaves ADS-B en tierra en el entorno de SKBO; ${live.filter(x=>x.psn).length} PSN confirmadas por geometría; ${proximos.length} llegadas probables en rumbo/descenso. Captura OpenSky ${OCU.adsb_hora_local} (Bogotá), publicada hace ${Math.max(0,Math.floor((Date.now()-feedEpoch*1000)/60000))} min; el feed se renueva cada 5 min aprox. Las llegadas y PSN sugeridas son estimaciones.`;
+      if(st)st.textContent=`${live.length} aeronaves ADS-B en tierra en el entorno de SKBO; ${live.filter(x=>x.psn).length} con coincidencia geométrica estimada (detenida a ≤42 m del centro de PSN); ${proximos.length} llegadas probables en rumbo/descenso. Captura OpenSky ${OCU.adsb_hora_local} (Bogotá), publicada hace ${Math.max(0,Math.floor((Date.now()-feedEpoch*1000)/60000))} min; el feed se renueva cada 5 min aprox. La proximidad y las llegadas son estimaciones, no asignaciones de OPAIN.`;
       if(LIN.src==='live'&&LIN.on){linFuente('live',true);}
     }catch(e){
       if(st)st.textContent='No se pudo actualizar OpenSky ('+e.message+'). Se conserva la última lectura; las PSN confirmadas y las llegadas estimadas se identifican por separado.';
@@ -7923,7 +7925,7 @@ setTimeout(()=>{
     const t0=Math.floor(Math.floor(Date.now()/1000)/STEP)*STEP,stays=[],pref=OCU.preferencias||{};
     for(const a of OCU.aeronaves||[])if(a.psn&&P[a.psn])stays.push({
       psn:a.psn,cs:a.cs,vuelo:a.vuelo||a.cs,cd:codeOf(a)||a.cd||'',nom:a.operador||'',modelo:a.modelo||null,cat:CATS.includes(a.cat)?a.cat:P[a.psn].max,
-      zona:a.zona||'nacional',carga:esCarga(a),i0:0,i1:HOLD,origen:'adsb',motivo:'posición actual confirmada: ADS-B detenida a '+a.dist+' m de la PSN.'
+      zona:a.zona||'nacional',carga:esCarga(a),i0:0,i1:HOLD,origen:'adsbgeo',motivo:'ubicación estimada por coincidencia geométrica: ADS-B detenida a '+a.dist+' m del centro de la PSN.'
     });
     const planned=planArrivals();
     for(const a of planned){
@@ -7948,6 +7950,18 @@ setTimeout(()=>{
     if(!buildLiveTimeline()){toast('Consulta primero OpenSky desde Ocupación → Consultar ADS-B en vivo.',true);return;}
     const r=$('linRange');if(r)r.max=LIN.n-1;linPintaStrip();linTicks();linIr(0);
     if(!quieto)toast('Simulación ADS-B: ocupación actual confirmada y llegadas probables asignadas con los criterios y restricciones del mapa. Estancia futura estimada: 60 min.');
+  };
+  if(typeof ASG_COL==='object')ASG_COL.adsbgeo='#0891b2';
+  const linInfoPrev=linInfo;
+  linInfo=function(id){
+    const s=linEn(LIN.i).get(id);
+    if(s&&s.origen==='adsbgeo'){
+      $('linMov').innerHTML='<span><b>'+esc(id)+'</b> · '+esc(s.vuelo||s.cs)+' ('+esc(s.nom||s.cd||'')+(s.modelo?' · '+esc(s.modelo)+' cat '+esc(s.cat):'')+')</span>'+
+        '<span>ubicación estimada por proximidad ADS-B · '+esc(s.motivo||'')+'</span>'+
+        '<span>ocupa desde '+linTxt(LIN.t0+s.i0*LIN.paso)+' hasta '+linTxt(LIN.t0+Math.min(LIN.n-1,s.i1)*LIN.paso)+'</span>';
+      return true;
+    }
+    return linInfoPrev(id);
   };
   const liveButton=document.querySelector('#linSrc button[data-s="live"]');
   if(liveButton)liveButton.onclick=async()=>{linPlay(false);liveButton.disabled=true;try{await traerOcuLive(true);if(!OCU.live_loaded||Date.now()-(OCU.live_fetched_at||0)>15*60e3){toast('No hay una lectura ADS-B reciente para mostrar.',true);return;}linFuente('live');}finally{liveButton.disabled=false;}};
