@@ -1,0 +1,55 @@
+name: Publish OpenSky snapshot
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: opensky-live-feed
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out application
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Capture Bogotá ADS-B states
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --retry 2 --retry-delay 2 --max-time 20 -A 'mapa-chat-live-feed/1.0' 'https://opensky-network.org/api/states/all?lamin=4.35&lomin=-74.55&lamax=5.05&lomax=-73.75&extended=1' -o /tmp/opensky.json
+          python3 - <<'PY'
+          import json, time
+          with open('/tmp/opensky.json', encoding='utf-8') as f:
+              data = json.load(f)
+          if not isinstance(data.get('states', []), list):
+              raise SystemExit('OpenSky response has no states array')
+          out = {
+              'source': 'OpenSky Network',
+              'generated_at': int(time.time()),
+              'time': int(data.get('time') or time.time()),
+              'states': data.get('states') or [],
+          }
+          with open('/tmp/flights.json', 'w', encoding='utf-8') as f:
+              json.dump(out, f, separators=(',', ':'))
+          PY
+
+      - name: Publish snapshot to the live-data branch
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout --orphan live-data
+          mkdir -p data
+          cp /tmp/flights.json data/flights.json
+          git add -f data/flights.json
+          git commit -m 'Update OpenSky snapshot'
+          git push --force origin HEAD:live-data
